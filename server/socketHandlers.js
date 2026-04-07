@@ -1,3 +1,131 @@
+const express = require('express')
+const http = require('http')
+const socketIo = require('socket.io')
+const cors = require('cors')
+const handleSocketConnection = require('./socketHandlers')
+const serviceManager = require('./services')
+
+const app = express()
+const server = http.createServer(app)
+const io = socketIo(server, {
+  cors: {
+    origin: process.env.NODE_ENV === 'production' 
+      ? ["https://your-frontend-url.vercel.app"]
+      : ["http://localhost:5173", "http://localhost:3000"],
+    methods: ["GET", "POST"]
+  }
+})
+
+// Middleware
+app.use(cors())
+app.use(express.json())
+
+// API Routes for external services
+app.get('/api/services/status', async (req, res) => {
+  try {
+    const status = await serviceManager.getServiceStatus()
+    res.json({ success: true, status })
+  } catch (error) {
+    res.status(500).json({ success: false, error: error.message })
+  }
+})
+
+app.get('/api/services/usage', (req, res) => {
+  try {
+    const usage = serviceManager.getApiUsageStats()
+    res.json({ success: true, usage })
+  } catch (error) {
+    res.status(500).json({ success: false, error: error.message })
+  }
+})
+
+app.post('/api/ai/analyze', async (req, res) => {
+  try {
+    const { code, language, provider = 'openai' } = req.body
+    const result = await serviceManager.analyzeCode(code, language, provider)
+    res.json(result)
+  } catch (error) {
+    res.status(500).json({ success: false, error: error.message })
+  }
+})
+
+app.post('/api/ai/generate', async (req, res) => {
+  try {
+    const { prompt, language, provider = 'openai', context = '' } = req.body
+    const result = await serviceManager.generateCode(prompt, language, provider, context)
+    res.json(result)
+  } catch (error) {
+    res.status(500).json({ success: false, error: error.message })
+  }
+})
+
+app.post('/api/ai/fix-bug', async (req, res) => {
+  try {
+    const { code, error, language, provider = 'openai' } = req.body
+    const result = await serviceManager.fixBug(code, error, language, provider)
+    res.json(result)
+  } catch (error) {
+    res.status(500).json({ success: false, error: error.message })
+  }
+})
+
+app.post('/api/ai/documentation', async (req, res) => {
+  try {
+    const { code, language, provider = 'openai' } = req.body
+    const result = await serviceManager.generateDocumentation(code, language, provider)
+    res.json(result)
+  } catch (error) {
+    res.status(500).json({ success: false, error: error.message })
+  }
+})
+
+app.post('/api/ai/refactor', async (req, res) => {
+  try {
+    const { code, language, provider = 'openai', requirements = '' } = req.body
+    const result = await serviceManager.refactorCode(code, language, provider, requirements)
+    res.json(result)
+  } catch (error) {
+    res.status(500).json({ success: false, error: error.message })
+  }
+})
+
+app.post('/api/github/sync', async (req, res) => {
+  try {
+    const { files, repoInfo } = req.body
+    const result = await serviceManager.syncToGitHub(files, repoInfo)
+    res.json(result)
+  } catch (error) {
+    res.status(500).json({ success: false, error: error.message })
+  }
+})
+
+app.post('/api/github/gist', async (req, res) => {
+  try {
+    const { files, description } = req.body
+    const result = await serviceManager.shareAsGist(files, description)
+    res.json(result)
+  } catch (error) {
+    res.status(500).json({ success: false, error: error.message })
+  }
+})
+
+// Basic health check route
+app.get('/health', (req, res) => {
+  res.json({ status: 'Server is running', timestamp: new Date().toISOString() })
+})
+
+// Socket.io connection handling
+io.on('connection', (socket) => {
+  handleSocketConnection(io, socket)
+})
+
+const PORT = process.env.PORT || 3001
+server.listen(PORT, () => {
+  console.log(`🚀 Server running on port ${PORT}`)
+  console.log(`📡 Socket.io server ready for connections`)
+  console.log(`🔌 API services available at /api/*`)
+})
+
 const { v4: uuidv4 } = require('uuid');
 const roomManager = require('./rooms');
 
@@ -32,35 +160,14 @@ const handleSocketConnection = (io, socket) => {
     console.log(`${user.username} joined room ${roomId}`);
   });
 
-  // Handle code changes
-  socket.on('code-change', ({ code, language, files }) => {
+  // Handle code change
+  socket.on('code-change', ({ files, language }) => {
     if (!socket.roomId) return;
-
-    let room;
-    if (files) {
-      // New multi-file format
-      room = roomManager.updateRoomFiles(socket.roomId, files, language);
-      
-      // Broadcast to all other users in the room
-      socket.to(socket.roomId).emit('code-change', {
-        files,
-        language,
-        userId: socket.id
-      });
-    } else {
-      // Backward compatibility - single file
-      room = roomManager.updateRoomCode(socket.roomId, code, language);
-      
-      // Broadcast to all other users in the room
-      socket.to(socket.roomId).emit('code-change', {
-        code,
-        language,
-        userId: socket.id
-      });
-    }
+    roomManager.updateRoomFiles(socket.roomId, files, language);
+    socket.to(socket.roomId).emit('code-change', { files, language, username: socket.username });
   });
 
-  // Handle chat messages
+  // Handle chat message
   socket.on('chat-message', (message) => {
     if (!socket.roomId) return;
 
@@ -72,8 +179,6 @@ const handleSocketConnection = (io, socket) => {
     };
 
     roomManager.addMessageToRoom(socket.roomId, chatMessage);
-    
-    // Broadcast to all users in the room
     io.to(socket.roomId).emit('chat-message', chatMessage);
   });
 
@@ -138,6 +243,18 @@ const handleSocketConnection = (io, socket) => {
   uname -a             - System information
   env                  - Environment variables
 
+🤖 AI Assistant Commands:
+  ai analyze <language>  - Analyze current code with AI
+  ai generate <prompt>   - Generate code with AI
+  ai fix <error>        - Fix bugs with AI
+  ai docs               - Generate documentation with AI
+  ai refactor            - Refactor code with AI
+
+📤 GitHub Commands:
+  github sync           - Sync current files to GitHub
+  github gist           - Share code as GitHub gist
+  github status         - Check GitHub repository status
+
 ℹ️  System:
   clear                - Clear terminal
   help                 - Show this help
@@ -146,13 +263,26 @@ const handleSocketConnection = (io, socket) => {
   • Use Tab for autocomplete
   • Use ↑↓ for command history
   • Package installations require confirmation
-  • Use 'setup-*' commands to download environments`;
+  • Use 'setup-*' commands to download environments
+  • AI commands require API keys in .env file`;
         
         socket.emit('terminal-output', {
           type: 'info',
           content: helpText
         });
         return;
+      }
+
+      // AI Assistant Commands
+      if (command.trim().startsWith('ai ')) {
+        const aiCommand = command.trim().substring(3).trim();
+        return handleAICommand(socket, aiCommand);
+      }
+
+      // GitHub Commands
+      if (command.trim().startsWith('github ')) {
+        const githubCommand = command.trim().substring(7).trim();
+        return handleGitHubCommand(socket, githubCommand);
       }
 
       // Environment setup commands
@@ -458,6 +588,17 @@ const handleSocketConnection = (io, socket) => {
       const timestamp = Date.now();
       const createdFiles = [];
 
+      // Helper function to cleanup files
+      const cleanupFiles = async () => {
+        for (const file of createdFiles) {
+          try {
+            await fs.unlink(file);
+          } catch (e) {
+            // Ignore cleanup errors
+          }
+        }
+      };
+
       // Helper function to detect language from file extension
       const detectLanguageFromFile = (fileName) => {
         const ext = path.extname(fileName).toLowerCase();
@@ -468,17 +609,6 @@ const handleSocketConnection = (io, socket) => {
         if (ext === '.cpp' || ext === '.cc') return 'cpp';
         if (ext === '.java') return 'java';
         return language; // fallback to dropdown selection
-      };
-
-      // Helper function to cleanup files
-      const cleanupFiles = async () => {
-        for (const file of createdFiles) {
-          try {
-            await fs.unlink(file);
-          } catch (e) {
-            // Ignore cleanup errors
-          }
-        }
       };
 
       // Detect actual language from selected file
@@ -639,7 +769,7 @@ const handleSocketConnection = (io, socket) => {
           }
         } else {
           // Single C++ file
-          const cppFile = path.join(tempDir, `script_${timestamp}.cpp`);
+          const cppFile = path.join(tempDir, selectedFileName || `script_${timestamp}.cpp`);
           const exeFile = path.join(tempDir, `script_${timestamp}.exe`);
           
           await fs.writeFile(cppFile, code);

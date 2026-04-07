@@ -1,0 +1,38 @@
+# 🚀 GitHub Push Commands
+# Replace YOUR_USERNAME with your actual GitHub username
+
+# 1. Add GitHub repository (run this in the collab-editor folder)
+git remote add origin https://github.com/YOUR_USERNAME/collaborative-code-editor.git
+
+# 2. Push to GitHub
+git push -u origin main
+
+# 3. Install Vercel CLI (for frontend deployment)
+npm install -g vercel
+
+# 4. Login to Vercel
+vercel login
+
+# 5. Deploy frontend (run from client folder)
+cd client
+vercel --prod
+
+# 6. Install Railway CLI (for backend deployment)
+npm install -g @railway/cli
+
+# 7. Login to Railway
+railway login
+
+# 8. Deploy backend (run from server folder)
+cd ../server
+railway init
+railway up
+
+# 9. Get your deployed URLs and update environment variables
+# Frontend URL: https://your-app-name.vercel.app
+# Backend URL: https://your-app-name.railway.app
+
+# 10. Update CORS in server.js with your frontend URL
+# Then redeploy:
+vercel --prod
+railway up

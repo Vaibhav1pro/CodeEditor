@@ -20,10 +20,65 @@ A VS Code-like collaborative coding environment that allows multiple users to wr
 - **Express.js** - Web framework
 - **Socket.io** - Real-time WebSocket server
 
-### Code Execution
-- **Local Execution** - No external APIs needed
-- **Multi-language Support** - JavaScript, Python, C++, Java
-- **Smart Language Detection** - Based on file extension
+## 🔐 API Integration
+
+### Supported APIs
+
+#### 🤖 AI Services
+- **OpenAI GPT** - Code analysis, generation, bug fixing, documentation
+- **Anthropic Claude** - Advanced reasoning and code assistance
+- **Google Gemini** - Multimodal AI capabilities
+
+#### 📤 Development APIs
+- **GitHub API** - Repository management, gist creation, file synchronization
+- **Piston API** - Cloud code execution (alternative to local)
+
+#### 🔒 Security Features
+- **Secure API Key Storage** - Encrypted server-side storage
+- **Environment Variables** - No hardcoded keys in source code
+- **Usage Tracking** - Monitor API usage and costs
+- **Key Validation** - Real-time API key verification
+
+### API Commands
+
+#### 🤖 AI Assistant Commands
+```bash
+ai analyze <language>  # Analyze current code with AI
+ai generate <prompt>   # Generate code with AI
+ai fix <error>        # Fix bugs with AI
+ai docs               # Generate documentation with AI
+ai refactor            # Refactor code with AI
+```
+
+#### 📤 GitHub Integration
+```bash
+github sync           # Sync current files to GitHub
+github gist           # Share code as GitHub gist
+github status         # Check repository information
+```
+
+### Setup Instructions
+
+1. **Configure API Keys**:
+   ```bash
+   cp server/.env.example server/.env
+   # Edit server/.env with your actual API keys
+   ```
+
+2. **Environment Variables**:
+   ```env
+   OPENAI_API_KEY=your_openai_api_key_here
+   ANTHROPIC_API_KEY=your_anthropic_api_key_here
+   GEMINI_API_KEY=your_gemini_api_key_here
+   GITHUB_TOKEN=your_github_token_here
+   PISTON_API_KEY=your_piston_api_key_here
+   ```
+
+3. **Security Best Practices**:
+   - Never commit `.env` files to version control
+   - Use read-only API tokens when possible
+   - Regularly rotate API keys
+   - Monitor usage and set limits
 
 ## ✨ Features
 
